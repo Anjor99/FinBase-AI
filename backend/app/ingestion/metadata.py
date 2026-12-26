@@ -3,21 +3,13 @@ import re
 from pathlib import Path
 
 
-# Known document-to-domain mappings.
-DOCUMENT_DOMAINS = {
-    "sample_1.pdf": "fixed_deposits",
-    "sample_2.pdf": "payments",
-    "sample_3.pdf": "credit_cards",
-    "sample_4.pdf": "savings_accounts",
-    "sample_5.pdf": "personal_loans",
-    "sample_6.pdf": "kyc_security",
-}
+from app.core.config import config
 
 
 def get_domain(pdf_path: Path) -> str:
     """Identify the product domain using the source PDF."""
 
-    domain = DOCUMENT_DOMAINS.get(pdf_path.name)
+    domain = config.DOCUMENT_DOMAINS.get(pdf_path.name)
 
     if domain is None:
         raise ValueError(
