@@ -315,12 +315,10 @@ Status: All validations passed
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/FinBase-AI.git
+git clone https://github.com/Anjor99/FinBase-AI.git
 
 cd FinBase-AI
 ```
-
-Replace `YOUR_USERNAME` with your GitHub username.
 
 ### 2. Set up the backend
 
