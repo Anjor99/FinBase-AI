@@ -445,7 +445,7 @@ The project is being developed incrementally.
 - [x] Preserve document and section metadata.
 - [x] Implement configurable text chunking.
 - [x] Validate the ingestion and chunking pipeline.
-- [ ] Generate embeddings using Sentence Transformers.
+- [x] Generate embeddings using Sentence Transformers.
 - [ ] Store vectors and metadata in ChromaDB.
 - [ ] Implement semantic retrieval.
 - [ ] Evaluate retrieval quality.
