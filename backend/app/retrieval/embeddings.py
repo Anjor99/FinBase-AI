@@ -14,7 +14,7 @@ class EmbeddingModel:
         self.MODEL_NAME = config.EMBEDDING_MODEL_NAME
         self.model = SentenceTransformer(
             config.EMBEDDING_MODEL_NAME,
-            local_files_only=True,
+            local_files_only=False,
         )
         self.dimension = self.model.get_embedding_dimension()
 
