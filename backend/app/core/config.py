@@ -1,3 +1,5 @@
+from pathlib import Path
+
 class Config:
     DOCUMENT_DOMAINS = {
         "sample_1.pdf": "fixed_deposits",
@@ -14,5 +16,11 @@ class Config:
     }
     
     EMBEDDING_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+    CHROMA = {
+        "PERSIST_DIRECTORY": "storage/chroma",
+        "COLLECTION_NAME": "finbase_knowledge"
+    }
+    
+    DATA_DIR = Path(__file__).resolve().parents[2] / "data"
     
 config = Config()

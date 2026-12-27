@@ -446,9 +446,9 @@ The project is being developed incrementally.
 - [x] Implement configurable text chunking.
 - [x] Validate the ingestion and chunking pipeline.
 - [x] Generate embeddings using Sentence Transformers.
-- [ ] Store vectors and metadata in ChromaDB.
-- [ ] Implement semantic retrieval.
-- [ ] Evaluate retrieval quality.
+- [x] Store vectors and metadata in ChromaDB.
+- [x] Implement semantic retrieval.
+- [x] Evaluate retrieval quality.
 - [ ] Integrate Groq LLM.
 - [ ] Implement context-grounded answer generation.
 - [ ] Add source citations and references.
