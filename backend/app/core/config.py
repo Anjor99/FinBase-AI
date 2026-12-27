@@ -1,6 +1,15 @@
 from pathlib import Path
+import os
+# .env import
+from dotenv import load_dotenv
 
+load_dotenv()
 class Config:
+    LLM_MODEL = {
+        "PROVIDER": os.getenv("LLM_PROVIDER"),
+        "NAME": os.getenv("LLM_MODEL"),
+        "API_KEY": os.getenv("LLM_API_KEY"),
+    }
     DOCUMENT_DOMAINS = {
         "sample_1.pdf": "fixed_deposits",
         "sample_2.pdf": "payments",
