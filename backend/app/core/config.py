@@ -13,4 +13,6 @@ class Config:
         "OVERLAP": 150,
     }
     
+    EMBEDDING_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+    
 config = Config()
