@@ -1,520 +1,494 @@
-# FinBase AI — FinTech Customer Support Assistant
+# FinBase AI --- FinTech Customer Support Assistant
 
-An AI-powered customer support assistant designed to answer FinBase customer queries using official financial policy and operational documents.
+FinBase AI is a document-grounded customer support assistant for a
+fictional financial services platform. It uses Retrieval-Augmented
+Generation (RAG) to answer natural-language questions using a curated
+collection of financial policy and operational documents, with source
+references.
 
-The project uses a Retrieval-Augmented Generation (RAG) architecture to retrieve relevant information from a curated knowledge base and generate answers grounded in the source documents.
-
-> **Project status:** In development. The PDF ingestion, section-aware preprocessing, metadata preservation, and text chunking stages have been implemented and validated. Embeddings, vector storage, retrieval, and answer generation are planned next.
-
----
+> **Project status:** FinBase AI is fully deployed. The FastAPI backend
+> runs on AWS EC2, the public API is routed through Cloudflare Tunnel,
+> and the React + Vite frontend is live on Vercel. The production
+> frontend is available at [finbase-ai.vercel.app](https://finbase-ai.vercel.app/).
 
 ## Table of Contents
 
-- [Overview](#overview)
-- [Problem Statement](#problem-statement)
-- [Objectives](#objectives)
-- [Knowledge Base](#knowledge-base)
-- [Technology Stack](#technology-stack)
-- [Architecture](#architecture)
-- [Project Structure](#project-structure)
-- [Current Implementation](#current-implementation)
-- [Getting Started](#getting-started)
-- [Configuration](#configuration)
-- [Validation](#validation)
-- [Development Roadmap](#development-roadmap)
-- [Responsible AI and Grounding](#responsible-ai-and-grounding)
-- [Contributing](#contributing)
-- [License](#license)
-
----
+-   [Overview](#overview)
+-   [Features](#features)
+-   [Architecture](#architecture)
+-   [Technology Stack](#technology-stack)
+-   [Knowledge Base](#knowledge-base)
+-   [Retrieval Pipeline](#retrieval-pipeline)
+-   [API](#api)
+-   [Project Structure](#project-structure)
+-   [Getting Started](#getting-started)
+-   [Configuration](#configuration)
+-   [Deployment](#deployment)
+-   [Validation](#validation)
+-   [Responsible AI](#responsible-ai)
+-   [Roadmap](#roadmap)
+-   [Contributing](#contributing)
+-   [License](#license)
 
 ## Overview
 
-FinBase AI is a document-grounded customer support assistant for a fictional financial services platform, FinBase.
+Financial products and operational policies are often described across
+multiple documents. Finding the right information can be time-consuming,
+while unsupported answers can create confusion.
 
-Customers often need information about financial products, payment processes, account operations, loan policies, and compliance requirements. Finding accurate information across multiple policy documents can be time-consuming.
+FinBase AI lets users ask questions in natural language and receive
+answers based on retrieved passages from the knowledge base. Responses
+include source metadata so users can trace information back to its
+document and page.
 
-FinBase AI aims to simplify this process by allowing users to ask questions in natural language and receive concise, contextual answers supported by relevant source documents.
+The pipeline extracts and preprocesses PDFs, preserves section and page
+metadata, creates searchable chunks, generates embeddings, retrieves
+relevant content using vector and keyword search, combines rankings, and
+sends the retrieved context to an LLM for answer generation.
 
-The system is being developed using a modular RAG pipeline:
+## Features
 
-1. Load and extract content from financial documents.
-2. Clean and preprocess extracted text.
-3. Split documents into meaningful chunks.
-4. Generate vector embeddings.
-5. Store embeddings and metadata in a vector database.
-6. Retrieve relevant information for user queries.
-7. Generate grounded answers using an LLM.
-8. Return answers with source references.
-
----
-
-## Problem Statement
-
-Build an AI-powered FinTech customer support assistant that can understand customer queries and provide accurate answers using a predefined collection of financial policy documents.
-
-The assistant should:
-
-- Understand natural-language customer questions.
-- Retrieve relevant information from the knowledge base.
-- Generate answers based on retrieved context.
-- Provide document references for its answers.
-- Avoid unsupported financial or policy claims.
-- Clearly communicate when the available knowledge base does not contain sufficient information.
-
----
-
-## Objectives
-
-- Build an end-to-end Retrieval-Augmented Generation system.
-- Implement document-aware preprocessing and chunking.
-- Generate semantic embeddings for financial policy content.
-- Enable efficient semantic search through a vector database.
-- Integrate an LLM for context-grounded response generation.
-- Provide source attribution and transparent answers.
-- Evaluate retrieval relevance, answer correctness, and grounding.
-- Build a simple, accessible customer-facing interface.
-
----
-
-## Knowledge Base
-
-The initial knowledge base consists of six PDF documents containing FinBase financial policies and operational procedures.
-
-| Document | Domain |
-|---|---|
-| `sample_1.pdf` | Fixed Deposits & Wealth Products |
-| `sample_2.pdf` | Payments, UPI & Refund Settlement SOP |
-| `sample_3.pdf` | Credit Cards |
-| `sample_4.pdf` | Digital Savings Accounts & Banking Operations |
-| `sample_5.pdf` | Personal Loans |
-| `sample_6.pdf` | KYC Verification, Compliance & Security |
-
-**Dataset statistics:**
-
-- Total documents: 6
-- Total PDF pages: 152
-- Extracted section segments: 277
-- Initial generated text chunks: 826
-
-These statistics reflect the current ingestion pipeline.
-
----
-
-## Technology Stack
-
-| Component | Technology |
-|---|---|
-| Backend | Python, FastAPI |
-| Frontend | React, Vite |
-| PDF extraction | PyMuPDF |
-| Text processing | Python |
-| Embeddings | Sentence Transformers |
-| Embedding model | `all-MiniLM-L6-v2` |
-| Vector database | ChromaDB |
-| LLM provider | Groq |
-| Version control | Git, GitHub |
-
-Some technologies listed above are planned integrations and are not yet implemented.
-
----
+-   Document-grounded answers based on the indexed knowledge base.
+-   Dense semantic retrieval using Sentence Transformers and Weaviate
+    Cloud.
+-   BM25 keyword retrieval.
+-   Hybrid ranking using Reciprocal Rank Fusion (RRF).
+-   Optional domain filtering for queries.
+-   Source metadata, including document and page references.
+-   Streaming chat responses using Server-Sent Events (SSE).
+-   FastAPI backend with a separate React + Vite frontend.
+-   Persistent EC2 deployment managed by systemd.
 
 ## Architecture
 
-### Planned RAG Architecture
-
-```mermaid
+``` mermaid
 flowchart TD
-    A[Financial Policy PDFs] --> B[PDF Loader]
-    B --> C[Text Preprocessing]
-    C --> D[Section-aware Chunking]
-    D --> E[Embedding Generation]
-    E --> F[ChromaDB Vector Store]
+    A[Financial policy PDFs] --> B[PDF extraction]
+    B --> C[Section-aware preprocessing]
+    C --> D[Chunking and metadata]
+    D --> E[Sentence Transformer embeddings]
+    E --> F[(Weaviate Cloud)]
 
-    G[Customer Query] --> H[Query Embedding]
-    H --> I[Semantic Retrieval]
-    F --> I
-
-    I --> J[Relevant Context]
-    J --> K[LLM with Grounded Prompt]
-    K --> L[Answer and Source References]
-    L --> M[React Chat Interface]
+    U[Customer question] --> API[FastAPI]
+    API --> DR[Dense retrieval]
+    API --> BR[BM25 keyword retrieval]
+    F --> DR
+    K[BM25 document index] --> BR
+    DR --> RRF[Reciprocal Rank Fusion]
+    BR --> RRF
+    RRF --> CTX[Retrieved context and sources]
+    CTX --> LLM[Groq LLM]
+    LLM --> SSE[SSE response]
+    SSE --> UI[React + Vite frontend]
 ```
 
-### Main Components
+## Technology Stack
 
-**1. Document ingestion**
+  Component           Technology
+  ------------------- ------------------------------------------
+  Backend             Python, FastAPI, Uvicorn
+  Frontend            React, Vite
+  PDF extraction      PyMuPDF
+  Embeddings          Sentence Transformers
+  Embedding model     `sentence-transformers/all-MiniLM-L6-v2`
+  Vector database     Weaviate Cloud
+  Keyword retrieval   BM25 (`rank-bm25`)
+  Hybrid ranking      Reciprocal Rank Fusion
+  LLM provider        Groq
+  LLM model           `openai/gpt-oss-120b`
+  Configuration       `python-dotenv`
+  Backend hosting     AWS EC2
+  Public ingress      Cloudflare Tunnel
+  Frontend hosting    Vercel
 
-Extracts text from PDF files while preserving document and page information.
+## Knowledge Base
 
-**2. Preprocessing**
+The initial knowledge base contains six PDF documents:
 
-Identifies section headings and associates extracted content with the appropriate document domain.
+  Source document   Domain
+  ----------------- ------------------
+  `sample_1.pdf`    Fixed deposits
+  `sample_2.pdf`    Payments
+  `sample_3.pdf`    Credit cards
+  `sample_4.pdf`    Savings accounts
+  `sample_5.pdf`    Personal loans
+  `sample_6.pdf`    KYC and security
 
-**3. Chunking**
+Current dataset and index facts:
 
-Divides section content into smaller text segments while preserving source and section metadata.
+-   Source PDFs: 6
+-   Extracted pages: 152
+-   Preprocessed section segments: 277
+-   Existing Weaviate objects: 850
+-   Embedding dimensions: 384
+-   Weaviate collection: `FinBaseKnowledge`
 
-**4. Embedding generation — planned**
+The ingestion pipeline previously reported 826 generated chunks. The
+deployed Weaviate collection currently contains 850 objects; these
+counts represent different processing/index states.
 
-Converts text chunks into numerical vector representations using Sentence Transformers.
+The deployed API uses the existing Weaviate collection. Starting the
+service does not re-ingest or re-embed the documents.
 
-**5. Vector storage — planned**
+## Retrieval Pipeline
 
-Stores embeddings and associated metadata in ChromaDB for semantic retrieval.
+### Dense retrieval
 
-**6. Retrieval — planned**
+The backend uses `sentence-transformers/all-MiniLM-L6-v2` to encode
+queries into 384-dimensional vectors and searches the existing
+`FinBaseKnowledge` collection in Weaviate Cloud.
 
-Finds relevant document chunks based on the semantic similarity of a customer's query.
+### Keyword retrieval
 
-**7. Answer generation — planned**
+BM25 provides lexical matching. At application startup, the backend
+loads the indexed documents from Weaviate to initialize the BM25
+retriever.
 
-Uses an LLM to formulate answers using retrieved context, with instructions to avoid unsupported claims.
+### Hybrid ranking
 
-**8. User interface — planned**
+Dense and keyword results are combined using Reciprocal Rank Fusion.
+Current hybrid settings:
 
-Provides a conversational interface with answers and source references.
+-   `rrf_k`: `60`
+-   `candidate_k`: `15`
 
----
+### Answer generation
+
+The retrieved context is passed to the configured Groq model,
+`openai/gpt-oss-120b`. The API streams answer tokens and source
+information to the client.
+
+## API
+
+  ----------------------------------------------------------------------------------
+  Method                  Endpoint                           Purpose
+  ----------------------- ---------------------------------- -----------------------
+  `GET`                   `/`                                API welcome and running
+                                                             status
+
+  `GET`                   `/health`                          Health check
+
+  `POST`                  `/api/chat`                        Ask a question and
+                                                             receive a streamed
+                                                             answer
+
+  `GET`                   `/api/documents/{document_name}`   Retrieve
+                                                             document-related
+                                                             information
+  ----------------------------------------------------------------------------------
+
+### Chat request
+
+`POST /api/chat`
+
+``` json
+{
+  "question": "What is a fixed deposit, and how does it work?",
+  "domain": "fixed_deposits"
+}
+```
+
+-   `question`: required string, 1--2000 characters.
+-   `domain`: optional domain filter. Omit it or pass `null` to search
+    without a domain restriction.
+
+The endpoint returns `text/event-stream` (Server-Sent Events). The
+stream includes source information, generated tokens, and a completion
+event.
+
+### Local health check
+
+``` bash
+curl http://127.0.0.1:8003/health
+```
+
+Expected response:
+
+``` json
+{"status":"healthy"}
+```
 
 ## Project Structure
 
-The repository is being organized into modular backend and frontend components.
-
-```text
+``` text
 FinBase-AI/
-│
 ├── backend/
 │   ├── app/
 │   │   ├── core/
 │   │   │   └── config.py
-│   │   │
 │   │   ├── ingestion/
-│   │   │   ├── loader.py
-│   │   │   ├── preprocessor.py
-│   │   │   └── chunker.py
-│   │   │
-│   │   ├── retrieval/       # Planned
-│   │   ├── generation/     # Planned
-│   │   ├── rag/            # Planned
-│   │   ├── api/            # Planned
-│   │   ├── schemas/        # Planned
+│   │   ├── retrieval/
+│   │   ├── generation/
+│   │   ├── api/
 │   │   └── main.py
-│   │
 │   ├── data/
-│   │   ├── raw/            # Source PDFs (not committed)
-│   │   └── processed/      # Generated data (not committed)
-│   │
+│   │   ├── raw/
+│   │   └── processed/
 │   ├── scripts/
-│   │   ├── test_loader.py
-│   │   ├── test_preprocessors.py
-│   │   ├── inspect_headings.py
-│   │   └── test_chunker.py
-│   │
-│   ├── storage/            # Planned vector storage
-│   └── pyproject.toml
-│
+│   ├── storage/
+│   ├── requirements.txt
+│   └── .env                 # local secrets; not committed
 ├── frontend/
-│   └── React + Vite application
-│
-├── evaluation/             # Planned evaluation datasets and scripts
-├── docs/                   # Architecture and technical documentation
+├── evaluation/
+├── docs/
 ├── .gitignore
 └── README.md
 ```
-
-The structure will expand as additional components are implemented.
-
----
-
-## Current Implementation
-
-### 1. PDF Loading
-
-Implemented using PyMuPDF.
-
-- Loads all PDF files from the raw data directory.
-- Extracts text page by page.
-- Preserves the original document filename.
-- Records the original page number.
-- Skips pages without extractable text.
-- Handles extraction errors with descriptive exceptions.
-
-### 2. Section-aware Preprocessing
-
-Implemented section-heading detection and metadata association.
-
-Each extracted section segment preserves:
-
-- `content`
-- `domain`
-- `source`
-- `page_number`
-- `section_number`
-- `section_title`
-
-Document-to-domain mapping is maintained centrally in the backend configuration.
-
-### 3. Text Chunking
-
-Implemented configurable text chunking.
-
-| Parameter | Value |
-|---|---:|
-| Chunk size | 1,000 characters |
-| Chunk overlap | 150 characters |
-| Total generated chunks | 826 |
-
-The chunking implementation attempts to respect paragraph and sentence boundaries while maintaining the configured size limit.
-
-Every generated chunk retains its document and section metadata.
-
-### 4. Validation Results
-
-The current ingestion and chunking pipeline has been tested against all six source PDFs.
-
-| Validation | Result |
-|---|---|
-| PDF extraction | Passed |
-| Section preprocessing | Passed |
-| Metadata preservation | Passed |
-| Chunk size validation | Passed |
-| Empty chunk validation | Passed |
-| Section metadata validation | Passed |
-| Synthetic overlap validation | Passed |
-
-**Current dataset processing summary:**
-
-```text
-PDF documents:          6
-Pages extracted:       152
-Section segments:      277
-Generated chunks:      826
-
-Oversized chunks:        0
-Empty chunks:            0
-Missing metadata:        0
-Invalid section refs:    0
-
-Chunk size:           1000
-Chunk overlap:         150
-
-Status: All validations passed
-```
-
----
 
 ## Getting Started
 
 ### Prerequisites
 
-- Python 3.11 or later
-- Node.js and npm
-- Git
+-   Python 3.12 recommended for the deployed backend environment
+-   Node.js and npm for the frontend
+-   Git
+-   Groq API key
+-   Weaviate Cloud cluster URL and API key
 
 ### 1. Clone the repository
 
-```bash
+``` bash
 git clone https://github.com/Anjor99/FinBase-AI.git
-
 cd FinBase-AI
 ```
 
 ### 2. Set up the backend
 
-```bash
+``` bash
 cd backend
-```
-
-Create a virtual environment:
-
-```bash
 python -m venv .venv
 ```
 
-Activate it on Windows PowerShell:
+Activate the environment.
 
-```powershell
-.venv\Scripts\Activate.ps1
+**Linux / macOS**
+
+``` bash
+source .venv/bin/activate
 ```
 
-Install the current backend dependencies:
+**Windows PowerShell**
 
-```bash
-pip install fastapi uvicorn pymupdf pydantic pydantic-settings python-dotenv
+``` powershell
+.venv\\Scripts\\Activate.ps1
 ```
 
-Install the additional RAG dependencies when beginning the embedding and vector-storage stages:
+Install dependencies:
 
-```bash
-pip install sentence-transformers chromadb
+``` bash
+pip install -r requirements.txt
 ```
 
-### 3. Add the source documents
+> The EC2 deployment uses CPU-only PyTorch. On a CPU-only host, install
+> the CPU wheel compatible with your Python version and platform if the
+> dependency installation pulls a CUDA-enabled build.
 
-Place the six FinBase PDF documents inside:
+### 3. Configure environment variables
 
-```text
-backend/data/raw/
+Create `backend/.env` using the variables shown in
+[Configuration](#configuration). Do not commit this file.
+
+### 4. Run the backend locally
+
+From `backend/`:
+
+``` bash
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8003 --workers 1
 ```
 
-The PDF files are excluded from Git to avoid committing source datasets unnecessarily.
+Check the health endpoint:
 
-### 4. Run the ingestion validation
-
-From the backend directory:
-
-```bash
-python -m scripts.test_loader
+``` bash
+curl http://127.0.0.1:8003/health
 ```
 
-Run preprocessing validation:
+### 5. Run the frontend
 
-```bash
-python -m scripts.test_preprocessors
+From `frontend/`, install dependencies and start the Vite development
+server:
+
+``` bash
+npm install
+npm run dev
 ```
 
-Run chunking validation:
-
-```bash
-python -m scripts.test_chunker
-```
-
----
+Use the scripts defined in `frontend/package.json` if they differ.
 
 ## Configuration
 
-Application configuration is maintained in the backend's core configuration module.
+Create `backend/.env`:
 
-Document-to-domain mapping:
+``` env
+LLM_PROVIDER=groq
+LLM_MODEL=openai/gpt-oss-120b
+LLM_API_KEY=your_groq_api_key
 
-```python
-DOCUMENT_DOMAINS = {
-    "sample_1.pdf": "fixed_deposits",
-    "sample_2.pdf": "payments",
-    "sample_3.pdf": "credit_cards",
-    "sample_4.pdf": "savings_accounts",
-    "sample_5.pdf": "personal_loans",
-    "sample_6.pdf": "kyc_security",
-}
+WEAVIATE_URL=your_weaviate_cluster_url
+WEAVIATE_API_KEY=your_weaviate_api_key
+
+CORS_ALLOWED_ORIGINS=https://finbase-ai.vercel.app
 ```
 
-Chunking configuration:
+Replace the example values with your credentials. Never commit real
+credentials or share them in screenshots, logs, or public repositories.
 
-```python
-CHUNK_SIZE = 1000
-CHUNK_OVERLAP = 150
+The backend configuration also defines:
+
+-   Embedding model: `sentence-transformers/all-MiniLM-L6-v2`
+-   Weaviate collection: `FinBaseKnowledge`
+
+For the Vite frontend, configure its API base URL in the frontend
+environment:
+
+``` env
+VITE_API_BASE_URL=https://api.anjorrane.in
 ```
 
-Future external service credentials, including the Groq API key, will be configured using environment variables.
+`VITE_` variables are exposed in browser code. The API base URL is not a
+secret. Never put Groq or Weaviate credentials in frontend variables.
 
-Never commit API keys, credentials, or `.env` files to version control.
+If the API hostname changes, update the frontend variable and add the
+exact deployed frontend origin to `CORS_ALLOWED_ORIGINS`.
 
----
+## Deployment
+
+### Backend --- AWS EC2
+
+The backend is deployed on an Ubuntu EC2 instance.
+
+  Setting                 Value
+  ----------------------- -----------------------------------------
+  Application directory   `/home/ubuntu/finbase-ai/backend`
+  Virtual environment     `/home/ubuntu/finbase-ai/backend/.venv`
+  Bind address            `127.0.0.1`
+  Port                    `8003`
+  Uvicorn workers         `1`
+  Process manager         `systemd`
+  Service name            `finbase-ai`
+
+The systemd service is enabled to start at boot and is configured to
+restart on failure.
+
+Useful commands:
+
+``` bash
+sudo systemctl status finbase-ai --no-pager
+sudo systemctl restart finbase-ai
+sudo journalctl -u finbase-ai -f
+```
+
+Local health check:
+
+``` bash
+curl -sS http://127.0.0.1:8003/health
+```
+
+### Public API --- Cloudflare Tunnel
+
+The public API is available at:
+
+``` text
+https://api.anjorrane.in
+```
+
+Cloudflare Tunnel publishes this hostname to the backend's local origin:
+
+``` text
+http://localhost:8003
+```
+
+The backend remains bound to `127.0.0.1`; port `8003` is not exposed
+directly through the EC2 security group.
+
+### Frontend --- Vercel
+
+The production frontend is deployed on Vercel:
+
+[https://finbase-ai.vercel.app/](https://finbase-ai.vercel.app/)
+
+It uses the public API base URL `https://api.anjorrane.in` through the
+Vite environment variable `VITE_API_BASE_URL`. The deployed frontend
+and backend are connected for production use.
 
 ## Validation
 
-The project follows an incremental implementation and validation approach.
+The following checks have been performed during deployment:
 
-Each major component is tested independently before integration into the complete RAG pipeline.
+  Check                                 Result
+  ------------------------------------- ------------------------
+  Weaviate Cloud connection             Passed
+  `FinBaseKnowledge` collection found   Passed
+  Existing collection count             850 objects
+  Embedding model load                  Passed
+  Embedding output dimension            384
+  FastAPI startup                       Passed
+  Local `/health` endpoint              HTTP 200
+  Local `/` endpoint                    HTTP 200
+  Chat endpoint                         HTTP 200, SSE response
+  Retrieval and generation test         Passed
 
-Planned evaluation dimensions include:
+The chat test returned source records, streamed generated answer tokens,
+and ended with a completion event. The public API route and production
+frontend deployment are configured, and the application is live at
+[https://finbase-ai.vercel.app/](https://finbase-ai.vercel.app/).
 
-| Dimension | What it measures |
-|---|---|
-| Retrieval relevance | Whether retrieved chunks are relevant to the query |
-| Retrieval coverage | Whether important supporting information is retrieved |
-| Answer correctness | Whether the generated answer is factually correct |
-| Groundedness | Whether claims are supported by retrieved context |
-| Citation accuracy | Whether references point to the correct source |
-| Abstention quality | Whether the assistant avoids answering unsupported questions |
-| Latency | Time taken to retrieve and generate an answer |
+## Responsible AI
 
-A small question-and-answer evaluation dataset will be created from the six source documents.
+FinBase AI is intended to help users find information in the supplied
+documents. It is not a bank, financial institution, or independent
+financial adviser.
 
----
+The assistant should:
 
-## Development Roadmap
+1.  Base policy-related answers on retrieved knowledge-base content.
+2.  Avoid inventing rates, fees, eligibility requirements, timelines, or
+    policies.
+3.  Provide source references wherever available.
+4.  Clearly state when the documents do not contain enough information.
+5.  Distinguish documented policy from general explanation.
+6.  Avoid presenting assumptions as official FinBase policy.
 
-The project is being developed incrementally.
+Users should verify important financial decisions with the relevant
+financial institution.
 
-- [x] Initialize backend and frontend projects.
-- [x] Load PDF documents using PyMuPDF.
-- [x] Extract text page by page.
-- [x] Implement section-aware preprocessing.
-- [x] Preserve document and section metadata.
-- [x] Implement configurable text chunking.
-- [x] Validate the ingestion and chunking pipeline.
-- [x] Generate embeddings using Sentence Transformers.
-- [x] Store vectors and metadata in ChromaDB.
-- [x] Implement semantic retrieval.
-- [x] Evaluate retrieval quality.
-- [ ] Integrate Groq LLM.
-- [ ] Implement context-grounded answer generation.
-- [ ] Add source citations and references.
-- [ ] Implement abstention for unsupported questions.
-- [ ] Build FastAPI chat endpoints.
-- [ ] Develop the React chat interface.
-- [ ] Add end-to-end tests.
-- [ ] Evaluate answer quality and groundedness.
-- [ ] Deploy the application.
-- [ ] Document architecture, tradeoffs, and evaluation results.
+## Roadmap
 
-### Potential Improvements
-
-Once the core pipeline is working, additional improvements may include:
-
-- Hybrid search combining semantic and keyword retrieval.
-- Reranking retrieved chunks.
-- Query rewriting.
-- Conversation memory.
-- Streaming responses.
-- Response caching.
-- Confidence and retrieval-quality indicators.
-- Automated evaluation and observability.
-- Docker-based deployment.
-
-These are potential extensions, not current capabilities.
-
----
-
-## Responsible AI and Grounding
-
-FinBase AI is intended to provide document-grounded customer support, not independent financial advice.
-
-The assistant should follow these principles:
-
-1. Use retrieved knowledge-base content as the basis for policy-related answers.
-2. Avoid inventing interest rates, fees, eligibility criteria, timelines, or financial policies.
-3. Provide source references wherever possible.
-4. Clearly state when the available documents do not contain sufficient information.
-5. Distinguish documented policy information from general explanations.
-6. Avoid presenting unsupported assumptions as official FinBase policy.
-
-The goal is to make responses useful, traceable, and grounded in the available documentation.
-
----
+-   [x] PDF extraction and section-aware preprocessing
+-   [x] Metadata-preserving chunking
+-   [x] Sentence Transformer embeddings
+-   [x] Weaviate Cloud vector storage
+-   [x] Dense semantic retrieval
+-   [x] BM25 keyword retrieval
+-   [x] Hybrid retrieval with reciprocal rank fusion
+-   [x] Groq LLM integration
+-   [x] FastAPI chat endpoint
+-   [x] Streaming responses
+-   [x] Source metadata in chat responses
+-   [x] EC2 backend service managed by systemd
+-   [x] Publish the backend through the Cloudflare public API hostname
+-   [x] Deploy the frontend on Vercel and connect it to the production API
+-   [ ] Expand automated retrieval and answer-quality evaluation
+-   [ ] Add end-to-end tests
+-   [ ] Improve observability, latency tracking, and error reporting
+-   [ ] Review answer grounding and unsupported-claim handling
 
 ## Contributing
 
-This project is currently under active development.
+This project is under active development.
 
-The codebase is organized into independent modules to keep ingestion, retrieval, generation, and API responsibilities separate.
-
-For changes:
-
-1. Keep components modular.
-2. Validate changes before integrating them.
-3. Add tests for new functionality.
-4. Avoid committing generated datasets, local databases, credentials, or environment files.
-5. Use meaningful Git commit messages.
-
----
+-   Keep ingestion, retrieval, generation, and API modules separate.
+-   Add tests when changing retrieval or answer-generation behavior.
+-   Preserve source and page metadata through the pipeline.
+-   Do not commit raw datasets, generated local data, credentials,
+    `.env` files, or virtual environments.
+-   Use clear commit messages.
 
 ## License
 
-License information will be added when the project's distribution terms are finalized.
+License information will be added when the project's distribution terms
+are finalized.
 
----
+------------------------------------------------------------------------
 
-**FinBase AI** — Making financial policy information easier to access through grounded AI-powered assistance.
+**FinBase AI** --- Making financial policy information easier to access
+through grounded AI-powered assistance.
