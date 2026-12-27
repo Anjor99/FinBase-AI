@@ -12,7 +12,6 @@ venv/
 !.env.example
 
 # Raw and processed documents
-backend/data/raw/*
 backend/data/processed/*
 
 # Vector database
