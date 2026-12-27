@@ -31,5 +31,6 @@ class Config:
     }
     
     DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+    CORS_ALLOWED_ORIGINS = os.getenv("CORS_ALLOWED_ORIGINS", "*").split(",")
     
 config = Config()

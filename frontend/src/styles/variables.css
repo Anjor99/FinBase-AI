@@ -1,0 +1,66 @@
+
+:root {
+  /* Backgrounds */
+  --color-bg: #0b1020;
+  --color-surface: #111a2e;
+  --color-surface-raised: #19243b;
+  --color-surface-hover: #202d47;
+  --color-sidebar: #0d1426;
+
+  /* Brand */
+  --color-primary: #648cff;
+  --color-primary-hover: #7c9dff;
+  --color-primary-muted: rgba(100, 140, 255, 0.14);
+  --color-primary-border: rgba(100, 140, 255, 0.35);
+
+  /* Text */
+  --color-text: #f1f5ff;
+  --color-text-secondary: #a1aec5;
+  --color-text-muted: #71809b;
+  --color-text-inverse: #ffffff;
+
+  /* Borders */
+  --color-border: #27344d;
+  --color-border-focus: #648cff;
+
+  /* Status */
+  --color-success: #38c995;
+  --color-success-muted: rgba(56, 201, 149, 0.12);
+  --color-error: #ff6b75;
+  --color-error-muted: rgba(255, 107, 117, 0.12);
+  --color-warning: #f5bd58;
+
+  /* Typography */
+  --font-primary: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-full: 999px;
+
+  /* Effects */
+  --shadow-card: 0 8px 30px rgba(0, 0, 0, 0.2);
+  --shadow-dropdown: 0 12px 32px rgba(0, 0, 0, 0.3);
+
+  /* Layout */
+  --sidebar-width: 270px;
+  --content-max-width: 900px;
+  --topbar-height: 68px;
+
+  /* Transitions */
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms ease;
+}

@@ -1,0 +1,135 @@
+
+.chat-window {
+  width: 100%;
+  max-width: var(--content-max-width);
+  flex: 1;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 35px 28px;
+  overflow-y: auto;
+}
+
+.welcome-screen {
+  width: 100%;
+  max-width: 660px;
+  margin: 50px auto;
+  text-align: center;
+}
+
+.welcome-icon {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 20px;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-primary-muted);
+  color: var(--color-primary);
+  font-size: 29px;
+}
+
+.welcome-eyebrow {
+  color: var(--color-primary-hover);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 2px;
+}
+
+.welcome-screen h1 {
+  margin-top: 12px;
+  color: var(--color-text);
+  font-size: clamp(26px, 4vw, 35px);
+  font-weight: 600;
+  letter-spacing: -1.3px;
+}
+
+.welcome-description {
+  max-width: 460px;
+  margin: 12px auto 36px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.suggestion-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  text-align: left;
+}
+
+.suggestion-card {
+  position: relative;
+  min-height: 130px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  text-align: left;
+  transition: border-color var(--transition-fast),
+              background var(--transition-fast),
+              transform var(--transition-fast);
+}
+
+.suggestion-card:hover {
+  border-color: var(--color-primary-border);
+  background: var(--color-surface-raised);
+  transform: translateY(-2px);
+}
+
+.suggestion-icon {
+  margin-bottom: 10px;
+  color: var(--color-primary);
+  font-size: 18px;
+}
+
+.suggestion-title {
+  margin-bottom: 5px;
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.suggestion-question {
+  max-width: 90%;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.suggestion-arrow {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.conversation-list {
+  width: 100%;
+  padding-bottom: 20px;
+}
+
+@media (max-width: 768px) {
+  .chat-window {
+    padding: 24px 16px;
+  }
+
+  .welcome-screen {
+    margin: 35px auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .suggestion-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .suggestion-card {
+    min-height: 110px;
+  }
+}
