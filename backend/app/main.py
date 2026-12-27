@@ -19,18 +19,24 @@ from app.routes.documents import router as documents_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     groq_client = None
+    vector_store = None
+
+    app.state.answer_generator = None
+    app.state.groq_client = None
 
     try:
         print("Initializing FinBase-AI services...")
 
+        # Initialize embeddings and Weaviate vector store
         embedding_model = EmbeddingModel()
         vector_store = VectorStore()
 
         collection_count = vector_store.get_collection_count()
 
         if collection_count == 0:
-            raise RuntimeError("ChromaDB collection is empty.")
+            raise RuntimeError("Weaviate collection is empty.")
 
+        # Initialize retrieval pipeline
         dense_retriever = Retriever(
             embedding_model=embedding_model,
             vector_store=vector_store,
@@ -47,6 +53,7 @@ async def lifespan(app: FastAPI):
             candidate_k=15,
         )
 
+        # Initialize LLM client
         groq_client = GroqClient()
 
         answer_generator = AnswerGenerator(
@@ -59,6 +66,7 @@ async def lifespan(app: FastAPI):
         app.state.groq_client = groq_client
 
         print(f"FinBase-AI ready. Indexed chunks: {collection_count}")
+        print(f"Vector database: Weaviate")
         print(f"LLM model: {groq_client.model}")
 
         yield
@@ -66,6 +74,9 @@ async def lifespan(app: FastAPI):
     finally:
         if groq_client is not None:
             await groq_client.close()
+
+        if vector_store is not None:
+            vector_store.close()
 
         app.state.answer_generator = None
         app.state.groq_client = None
@@ -92,8 +103,6 @@ app.add_middleware(
 app.include_router(chat_router)
 app.include_router(documents_router)
 
-
-# Original endpoints — preserved
 
 @app.get("/")
 async def root():

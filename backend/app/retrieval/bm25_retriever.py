@@ -20,26 +20,14 @@ class BM25Retriever:
         return re.findall(r"\b[a-z0-9]+\b", text.lower())
 
     def _load_documents(self):
-        """Load all indexed chunks from ChromaDB."""
+        """Load all indexed chunks from Weaviate."""
 
-        results = self.vector_store.collection.get(
-            include=["documents", "metadatas"]
-        )
-
-        ids = results["ids"]
-        contents = results["documents"]
-        metadatas = results["metadatas"]
-
-        self.documents = [
-            {
-                "id": ids[i],
-                "content": contents[i],
-                "metadata": metadatas[i],
-            }
-            for i in range(len(ids))
-        ]
+        self.documents = self.vector_store.get_all_documents()
 
         print(f"BM25 loaded {len(self.documents)} documents.")
+
+        if not self.documents:
+            raise RuntimeError("BM25 cannot load an empty knowledge base.")
 
     def _get_index(self, domain: str | None = None):
         """Build and cache a BM25 index for a domain."""
@@ -95,7 +83,6 @@ class BM25Retriever:
             reverse=True,
         )
 
-        # Retrieve extra candidates to compensate for duplicate FAQs.
         candidate_count = min(top_k * 6, len(ranked_indices))
 
         results = []

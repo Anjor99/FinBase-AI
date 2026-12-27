@@ -1,6 +1,8 @@
 
 import re
 
+from weaviate.classes.query import Filter, MetadataQuery
+
 from app.retrieval.embeddings import EmbeddingModel
 from app.retrieval.vector_store import VectorStore
 
@@ -16,12 +18,6 @@ class Retriever:
 
     @staticmethod
     def _faq_signature(content: str) -> str | None:
-        """
-        Extract a normalized FAQ question.
-
-        Ignore FAQ IDs and generated case/query identifiers.
-        Use the question as the deduplication key.
-        """
         match = re.search(
             r"Q\d{3}\s*:\s*(.*)",
             content,
@@ -31,10 +27,8 @@ class Retriever:
         if not match:
             return None
 
-        # Extract the question, which appears before the answer.
         question = match.group(1).split("\n")[0].strip()
 
-        # Remove generated identifiers, including wrapped case labels.
         question = re.sub(
             r"\s*\((?:payment incident case|operational case|"
             r"operational inquiry|security case|card operational case|"
@@ -44,7 +38,6 @@ class Retriever:
             flags=re.IGNORECASE,
         )
 
-        # Normalize punctuation and whitespace.
         question = question.lower()
         question = re.sub(r"[^\w\s]", " ", question)
 
@@ -55,17 +48,12 @@ class Retriever:
         cls,
         results: list[dict],
     ) -> list[dict]:
-        """
-        Remove repeated FAQ questions while retaining policy chunks.
-        Preserve retrieval ranking.
-        """
         unique_results = []
         seen_faqs = set()
 
         for result in results:
             signature = cls._faq_signature(result["content"])
 
-            # Non-FAQ policy chunks are never deduplicated here.
             if signature is None:
                 unique_results.append(result)
                 continue
@@ -84,48 +72,54 @@ class Retriever:
         top_k: int = 5,
         domain: str | None = None,
     ) -> list[dict]:
+
         if not query or not query.strip():
             raise ValueError("Query cannot be empty")
 
         if top_k <= 0:
             raise ValueError("top_k must be greater than zero")
 
-        query_embedding = self.embedding_model.embed_query(
-            query.strip()
-        )
-
-        where = {"domain": domain} if domain else None
-
-        # Retrieve extra candidates to compensate for duplicate FAQs.
-        collection_count = self.vector_store.collection.count()
+        collection_count = self.vector_store.get_collection_count()
 
         if collection_count == 0:
             return []
 
+        query_embedding = self.embedding_model.embed_query(
+            query.strip()
+        )
+
         candidate_count = min(top_k * 6, collection_count)
 
-        results = self.vector_store.collection.query(
-            query_embeddings=[query_embedding],
-            n_results=candidate_count,
-            where=where,
-            include=[
-                "documents",
-                "metadatas",
-                "distances",
-            ],
+        filters = (
+            Filter.by_property("domain").equal(domain)
+            if domain
+            else None
+        )
+
+        response = self.vector_store.collection.query.near_vector(
+            near_vector=query_embedding,
+            limit=candidate_count,
+            filters=filters,
+            return_metadata=MetadataQuery(distance=True),
         )
 
         retrieved_chunks = []
 
-        if not results["ids"] or not results["ids"][0]:
-            return retrieved_chunks
+        for obj in response.objects:
+            properties = obj.properties
 
-        for index, chunk_id in enumerate(results["ids"][0]):
             retrieved_chunks.append({
-                "id": chunk_id,
-                "content": results["documents"][0][index],
-                "metadata": results["metadatas"][0][index],
-                "distance": results["distances"][0][index],
+                "id": properties["original_id"],
+                "content": properties["content"],
+                "metadata": {
+                    "source": properties["source"],
+                    "domain": properties["domain"],
+                    "page_number": properties["page_number"],
+                    "section_number": properties["section_number"],
+                    "section_title": properties["section_title"],
+                    "chunk_index": properties["chunk_index"],
+                },
+                "distance": obj.metadata.distance,
             })
 
         unique_chunks = self.deduplicate_results(

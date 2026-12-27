@@ -1,172 +1,121 @@
 
-import chromadb
+import uuid
+
+import weaviate
+from weaviate.classes.init import Auth
 
 from app.core.config import config
 from app.ingestion.chunker import DocumentChunk
 
 
 class VectorStore:
-    """
-    Persistent vector storage using ChromaDB.
-    """
+    """Managed vector storage using Weaviate Cloud."""
+
+    NAMESPACE = uuid.NAMESPACE_URL
 
     def __init__(self):
-        self.client = chromadb.PersistentClient(
-            path=config.CHROMA["PERSIST_DIRECTORY"]
+        url = config.WEAVIATE["URL"]
+        api_key = config.WEAVIATE["API_KEY"]
+
+        if not url or not api_key:
+            raise ValueError("Missing Weaviate credentials.")
+
+        self.client = weaviate.connect_to_weaviate_cloud(
+            cluster_url=url,
+            auth_credentials=Auth.api_key(api_key),
         )
 
-        self.collection = self.client.get_or_create_collection(
-            name=config.CHROMA["COLLECTION_NAME"],
-            metadata={"hnsw:space": "cosine"},
-        )
+        if not self.client.is_ready():
+            self.client.close()
+            raise RuntimeError("Weaviate is not ready.")
+
+        collection_name = config.WEAVIATE["COLLECTION_NAME"]
+
+        if not self.client.collections.exists(collection_name):
+            self.client.close()
+            raise RuntimeError(
+                f"Weaviate collection '{collection_name}' does not exist."
+            )
+
+        self.collection = self.client.collections.get(collection_name)
 
     def add_documents(
         self,
         chunks: list[DocumentChunk],
         embeddings: list[list[float]],
     ) -> None:
-        """
-        Store document chunks, embeddings and metadata.
-        """
+        """Insert or update chunks with their supplied embeddings."""
 
         if len(chunks) != len(embeddings):
-            raise ValueError(
-                "Number of chunks and embeddings must match"
-            )
+            raise ValueError("Chunks and embeddings must match.")
 
-        if not chunks:
-            return
+        with self.collection.batch.fixed_size(batch_size=50) as batch:
+            for chunk, embedding in zip(chunks, embeddings):
+                chunk_id = (
+                    f"{chunk.source}:"
+                    f"{chunk.page_number}:"
+                    f"{chunk.section_number}:"
+                    f"{chunk.chunk_index}"
+                )
 
-        ids = []
-        documents = []
-        metadatas = []
+                object_uuid = uuid.uuid5(
+                    self.NAMESPACE,
+                    f"finbase:{chunk_id}",
+                )
 
-        for chunk in chunks:
-            chunk_id = (
-                f"{chunk.source}:"
-                f"{chunk.page_number}:"
-                f"{chunk.section_number}:"
-                f"{chunk.chunk_index}"
-            )
+                batch.add_object(
+                    uuid=object_uuid,
+                    vector=embedding,
+                    properties={
+                        "content": chunk.content,
+                        "source": chunk.source,
+                        "domain": chunk.domain,
+                        "page_number": int(chunk.page_number),
+                        "section_number": int(chunk.section_number),
+                        "section_title": chunk.section_title or "",
+                        "chunk_index": int(chunk.chunk_index),
+                        "original_id": chunk_id,
+                    },
+                )
 
-            ids.append(chunk_id)
-            documents.append(chunk.content)
-
-            metadatas.append({
-                "source": chunk.source,
-                "domain": chunk.domain,
-                "page_number": chunk.page_number,
-                "section_number": chunk.section_number,
-                "section_title": chunk.section_title,
-                "chunk_index": chunk.chunk_index,
-            })
-
-        self.collection.upsert(
-            ids=ids,
-            documents=documents,
-            embeddings=embeddings,
-            metadatas=metadatas,
-        )
+        if self.collection.batch.failed_objects:
+            raise RuntimeError("Some Weaviate batch writes failed.")
 
     def get_collection_count(self) -> int:
-        """Return the number of stored chunks."""
-        return self.collection.count()
+        return self.collection.aggregate.over_all(
+            total_count=True
+        ).total_count
 
     def get_collection_info(self) -> dict:
-        """Return basic collection information."""
         return {
-            "name": self.collection.name,
-            "count": self.collection.count(),
-            "metadata": self.collection.metadata,
+            "name": config.WEAVIATE["COLLECTION_NAME"],
+            "count": self.get_collection_count(),
         }
 
-import chromadb
+    def get_all_documents(self) -> list[dict]:
+        """Fetch all text records for the local BM25 index."""
 
-from app.core.config import config
-from app.ingestion.chunker import DocumentChunk
-
-
-class VectorStore:
-    """
-    Persistent vector storage using ChromaDB.
-    """
-
-    def __init__(self):
-        self.client = chromadb.PersistentClient(
-            path=config.CHROMA["PERSIST_DIRECTORY"]
+        results = self.collection.query.fetch_objects(
+            limit=1000,
+            include_vector=False,
         )
 
-        self.collection = self.client.get_or_create_collection(
-            name=config.CHROMA["COLLECTION_NAME"],
-            metadata={"hnsw:space": "cosine"},
-        )
+        return [
+            {
+                "id": obj.properties["original_id"],
+                "content": obj.properties["content"],
+                "metadata": {
+                    "source": obj.properties["source"],
+                    "domain": obj.properties["domain"],
+                    "page_number": obj.properties["page_number"],
+                    "section_number": obj.properties["section_number"],
+                    "section_title": obj.properties["section_title"],
+                    "chunk_index": obj.properties["chunk_index"],
+                },
+            }
+            for obj in results.objects
+        ]
 
-    def add_documents(
-        self,
-        chunks: list[DocumentChunk],
-        embeddings: list[list[float]],
-    ) -> None:
-        """
-        Store document chunks, embeddings and metadata.
-        """
-
-        if len(chunks) != len(embeddings):
-            raise ValueError(
-                "Number of chunks and embeddings must match"
-            )
-
-        if not chunks:
-            return
-
-        ids = []
-        documents = []
-        metadatas = []
-
-        for chunk in chunks:
-            chunk_id = (
-                f"{chunk.source}:"
-                f"{chunk.page_number}:"
-                f"{chunk.section_number}:"
-                f"{chunk.chunk_index}"
-            )
-
-            ids.append(chunk_id)
-            documents.append(chunk.content)
-
-            metadatas.append({
-                "source": chunk.source,
-                "domain": chunk.domain,
-                "page_number": chunk.page_number,
-                "section_number": chunk.section_number,
-                "section_title": chunk.section_title,
-                "chunk_index": chunk.chunk_index,
-            })
-
-        self.collection.upsert(
-            ids=ids,
-            documents=documents,
-            embeddings=embeddings,
-            metadatas=metadatas,
-        )
-
-    def get_collection_count(self) -> int:
-        """Return the number of stored chunks."""
-        return self.collection.count()
-
-    def get_collection_info(self) -> dict:
-        """Return basic collection information."""
-        return {
-            "name": self.collection.name,
-            "count": self.collection.count(),
-            "metadata": self.collection.metadata,
-        }
-        
-    def reset_collection(self) -> None:
-        self.client.delete_collection(
-            name=config.CHROMA["COLLECTION_NAME"]
-        )
-
-        self.collection = self.client.get_or_create_collection(
-            name=config.CHROMA["COLLECTION_NAME"],
-            metadata={"hnsw:space": "cosine"},
-        )
+    def close(self):
+        if self.client:
+            self.client.close()
